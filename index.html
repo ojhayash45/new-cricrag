@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cricket Laws | Chat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6ee;color:#133e35;font:16px/1.6 system-ui;display:flex;flex-direction:column;height:100dvh}
+header,section,footer{width:min(92%,820px);margin:0 auto}
+header{display:flex;gap:12px;align-items:center;padding:17px 0;border-bottom:1px solid #d8dfd6}
+header button{margin-left:auto}button{font:600 14px system-ui;color:inherit;background:transparent;cursor:pointer;border:1px solid #c7d5cb;border-radius:24px;padding:10px 15px}
+button:hover{background:#e5ede4}button:disabled{opacity:.55;cursor:wait}
+main{flex:1;overflow:auto}section{padding:28px 0}#intro{margin:8vh auto 0;text-align:center}
+h1{font:normal clamp(34px,6vw,58px)/1.1 Georgia;letter-spacing:-.04em;margin:14px auto}
+small{font-weight:650;font-size:12px;letter-spacing:1px}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:26px 0}
+article{overflow-wrap:anywhere;margin:0 0 24px;max-width:92%;white-space:pre-wrap}
+.mine{margin-left:auto;width:fit-content;background:#115345;color:white;border-radius:20px 20px 4px 20px;padding:12px 19px}
+.reply{background:white;border:1px solid #e0e6dc;border-radius:4px 20px 20px;padding:16px 20px}
+.reply small{color:#a13d28;display:block;margin-bottom:7px}p{margin:8px 0}
+a{display:inline-block;color:#176454;background:#edf4ee;font:600 13px system-ui;padding:6px 9px;text-decoration:none;border-radius:7px;margin:6px 6px 0 0}a:hover{text-decoration:underline}
+footer{padding:10px 0 15px;text-align:center;font-size:12px;color:#526e65}
+form{border:1px solid #c1d5c8;border-radius:21px;box-shadow:0 4px 25px #103c3110;background:white;display:flex;align-items:flex-end;padding:10px;margin-bottom:9px}
+textarea{resize:none;border:0;flex:1;min-width:0;font:17px/24px system-ui;padding:10px;color:#133e35;max-height:145px;border-radius:14px}
+form button,form button:hover{background:#115345;color:white;border:none;width:44px;height:44px;font-size:22px;padding:0}
+@media(max-width:550px){#intro{margin-top:2vh}article{max-width:97%}header{padding:10px 0}}
+details{font-size:14px;margin-top:10px}summary{cursor:pointer;color:#176454}.verdict{font-size:1.13em}</style>
+<header><svg width="37" height="37" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#bd432d"/><path d="M4 12Q24 13 28 37M10 4Q30 7 36 28" fill="none" stroke="white" stroke-width="2" stroke-dasharray="3 2"/></svg><strong>Cricket Laws</strong><button id="clear">＋ New chat</button></header>
+<main><section id="intro"><small>ICC MEN’S PLAYING CONDITIONS · 2025</small>
+<h1>What’s the ruling?</h1>
+Ask across ODI, T20I and Test cricket in one conversation.
+<nav><button>How long is the pitch?</button><button>How many overs can one bowler bowl?</button><button>What counts as a wide?</button></nav></section>
+<section id="thread" role="log" aria-label="Conversation"></section></main>
+<footer><form><textarea rows="1" required maxlength="350" aria-label="Question" placeholder="Ask a cricket question…"></textarea><button aria-label="Send question">↑</button></form>
+Decisions cite ICC playing conditions. Open a citation to check the full rule.</footer>
+<script>
+const $=s=>document.querySelector(s), form=$('form'), q=$('textarea'), thread=$('#thread')
+let previous='',busy=false
+const label=f=>f==='T20'?'T20I':f
+function add(parent,tag,text){
+ const el=document.createElement(tag)
+ el.textContent=text
+ parent.append(el)
+ return el
+}
+function scrollLast(){ $('main').scrollTop=$('main').scrollHeight }
+function resize(){q.style.height='auto';q.style.height=q.scrollHeight+'px'}
+q.oninput=resize
+q.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}
+}
+$('#clear').onclick=()=>{
+ previous='';thread.replaceChildren();$('#intro').hidden=false;q.value='';resize();q.focus()
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{q.value=b.textContent;form.requestSubmit()})
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const question=q.value.trim()
+ if(busy||!question)return
+ busy=true
+ $('#intro').hidden=true
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ add(thread,'article',question).className='mine'
+ q.value='';resize()
+ const reply=add(thread,'article','')
+ reply.className='reply'
+ add(reply,'small','CRICKET LAWS')
+ const pending=add(reply,'p','Checking the rulebooks…')
+ scrollLast()
+ try{
+  const res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,previous})})
+  if(!res.ok)throw Error()
+  const rows=await res.json()
+  pending.remove()
+  if(!rows.length)add(reply,'p','I couldn’t find a supported answer in the three rulebooks. Try asking about a specific cricket rule.')
+  else{
+   previous=question
+   for(const row of rows){
+    const p=add(reply,'p','')
+    if(rows.length>1)add(p,'strong',row.sources.map(s=>label(s.format)).join(' / ')+' — ')
+    add(p,'strong',row.headline).className='verdict'
+    if(row.reason)add(reply,'p',row.reason)
+    for(const s of row.sources){
+     const law=s.law.startsWith('Appendix')?s.law:'Law '+s.law
+     const a=add(reply,'a',label(s.format)+' · '+law+(s.section===s.law?'':' · Clause '+s.section)+' · p. '+s.page+(s.end===s.page?'':'–'+s.end)+' ↗')
+     a.href='/'+s.format+'.pdf#page='+s.page;a.target='_blank';a.rel='noopener'
+    }
+    if(row.text && row.text!==row.headline){
+     const details=add(reply,'details','')
+     add(details,'summary','View rule text')
+     add(details,'p',row.text)
+    }
+   }
+  }
+ }catch{pending.textContent='Couldn’t reach the rulebooks. Please try again.'}
+ finally{
+  busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)
+  reply.scrollIntoView({block:'nearest'});q.focus({preventScroll:true})
+ }
+}
+</script></html>
